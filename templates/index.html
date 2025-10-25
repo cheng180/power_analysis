@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电力耗量分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            background: linear-gradient(135deg, #2c3e50, #1a2530);
+            color: white;
+            padding: 2rem 0;
+            text-align: center;
+            border-radius: 0 0 20px 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        .panel {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+        .section-title {
+            font-size: 1.4rem;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        select, input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        select:focus, input:focus {
+            border-color: #3498db;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+            font-weight: 600;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .result-container {
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .result-container.hidden {
+            display: none;
+        }
+        .power-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #2c3e50;
+            text-align: center;
+            margin: 15px 0;
+        }
+        .unit {
+            font-size: 1.2rem;
+            color: #7f8c8d;
+            text-align: center;
+        }
+        .charts-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .chart-container {
+            flex: 1 1 300px;
+            min-height: 300px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        }
+        .chart-wrapper {
+            width: 100%;
+            height: 250px;
+            position: relative;
+        }
+        .flex-row {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .flex-row > * {
+            flex: 1;
+            min-width: 300px;
+        }
+        footer {
+            text-align: center;
+            padding: 25px 0;
+            color: #7f8c8d;
+            border-top: 1px solid #eee;
+            margin-top: 40px;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #3498db;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>电力耗量分析系统</h1>
+            <p>按月份和时间点查询用电数据，查看可视化分析图表</p>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="flex-row">
+            <div class="panel">
+                <h2 class="section-title">数据查询</h2>
+                
+                <div class="form-group">
+                    <label for="month-select">选择月份</label>
+                    <select id="month-select">
+                        {% for month in months %}
+                        <option value="{{ month }}">{{ month }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="time-input">时间点 (0-23.5)</label>
+                    <input type="number" id="time-input" min="0" max="23.5" step="0.5" value="8.0">
+                </div>
+                
+                <button id="submit-btn" onclick="queryPowerUsage()">查询用电量</button>
+                
+                <div class="result-container hidden" id="result-container">
+                    <div class="loading" id="loading-indicator">
+                        <div class="spinner"></div>
+                        <p>正在查询数据...</p>
+                    </div>
+                    <div id="result-content" class="hidden">
+                        <div class="power-value" id="power-value">--</div>
+                        <div class="unit">kWh</div>
+                        <p class="query-info" id="query-info"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2 class="section-title">季度用电概览</h2>
+                <div class="chart-container">
+                    <div class="chart-wrapper">
+                        <canvas id="quarter-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h2 class="section-title">月份用电详情</h2>
+            <select id="chart-month-select" onchange="loadMonthChart()">
+                {% for month in months %}
+                <option value="{{ month }}">{{ month }}</option>
+                {% endfor %}
+            </select>
+            
+            <div class="chart-container">
+                <div class="chart-wrapper">
+                    <canvas id="month-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <footer class="container">
+        <p>电力耗量分析系统 &copy; 2023 | 监控您的用电数据，优化资源使用</p>
+    </footer>
+
+    <script>
+        // 初始化页面时自动加载图表
+        document.addEventListener('DOMContentLoaded', function() {
+            loadQuarterChart();
+            loadMonthChart();
+        });
+
+        // 图表实例引用
+        let quarterChart = null;
+        let monthChart = null;
+
+        // 加载季度图表
+        function loadQuarterChart() {
+            fetch('/api/get_quarter_chart')
+                .then(response => response.blob())
+                .then(blob => {
+                    createImageBitmap(blob).then(img => {
+                        drawOnCanvas('quarter-chart', img);
+                    });
+                })
+                .catch(err => {
+                    console.error('加载季度图表失败:', err);
+                });
+        }
+
+        // 加载月份图表
+        function loadMonthChart() {
+            const select = document.getElementById('chart-month-select');
+            const month = select.value;
+            
+            fetch(`/api/get_month_chart?month=${month}`)
+                .then(response => response.blob())
+                .then(blob => {
+                    createImageBitmap(blob).then(img => {
+                        drawOnCanvas('month-chart', img);
+                    });
+                })
+                .catch(err => {
+                    console.error('加载月份图表失败:', err);
+                });
+        }
+
+        // 在canvas上绘制图表图像
+        function drawOnCanvas(canvasId, image) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            
+            // 设置canvas尺寸与图像一致
+            canvas.width = image.width;
+            canvas.height = image.height;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        }
+
+        // 查询用电量
+        function queryPowerUsage() {
+            const monthSelect = document.getElementById('month-select');
+            const timeInput = document.getElementById('time-input');
+            const resultContainer = document.getElementById('result-container');
+            const resultContent = document.getElementById('result-content');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const powerValue = document.getElementById('power-value');
+            const queryInfo = document.getElementById('query-info');
+            
+            const month = monthSelect.value;
+            const time = timeInput.value;
+            
+            if (!month || !time) {
+                alert('请选择月份并输入时间点');
+                return;
+            }
+            
+            // 显示加载状态
+            resultContainer.classList.remove('hidden');
+            loadingIndicator.classList.remove('hidden');
+            resultContent.classList.add('hidden');
+            
+            fetch(`/api/get_power_usage?month=${month}&time=${time}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        powerValue.textContent = data.power_usage.toFixed(2);
+                        queryInfo.textContent = `月份: ${month} | 时间: ${time}:00`;
+                        
+                        // 显示结果
+                        loadingIndicator.classList.add('hidden');
+                        resultContent.classList.remove('hidden');
+                    } else {
+                        throw new Error(data.error || '未知错误');
+                    }
+                })
+                .catch(err => {
+                    loadingIndicator.classList.add('hidden');
+                    powerValue.textContent = '错误';
+                    queryInfo.textContent = err.message || '查询失败';
+                    resultContent.classList.remove('hidden');
+                });
+        }
+    </script>
+</body>
+</html>
